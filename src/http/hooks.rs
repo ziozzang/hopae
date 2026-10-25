@@ -26,7 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::Response;
@@ -108,7 +108,7 @@ fn bad(msg: &str) -> Response {
 }
 
 async fn json_body(req: Request) -> Result<Value, Response> {
-    let bytes = to_bytes(req.into_body(), 64 * 1024)
+    let bytes = crate::http::input::read(req.into_body(), 64 * 1024)
         .await
         .map_err(|_| bad("body too large"))?;
     serde_json::from_slice(&bytes).map_err(|_| bad("invalid JSON"))

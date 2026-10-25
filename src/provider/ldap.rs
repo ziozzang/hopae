@@ -6,6 +6,7 @@ use super::{
 use crate::crypto::Secret;
 use anyhow::{Result, ensure};
 use ldap3::{Ldap, LdapConnAsync, LdapConnSettings, Scope, SearchEntry, SearchOptions};
+use rustls::pki_types::pem::PemObject as _;
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, sync::Arc, time::Duration};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -195,7 +196,7 @@ impl LdapProvider {
             .read_to_end(&mut bytes)?;
         ensure!(bytes.len() <= 1024 * 1024, "LDAP CA exceeds bound");
         let mut roots = rustls::RootCertStore::empty();
-        for certificate in rustls_pemfile::certs(&mut bytes.as_slice()) {
+        for certificate in rustls::pki_types::CertificateDer::pem_slice_iter(&bytes) {
             ensure!(roots.len() < 64, "LDAP CA count exceeds bound");
             roots.add(certificate?)?;
         }
@@ -207,6 +208,8 @@ impl LdapProvider {
         .with_root_certificates(roots)
         .with_no_client_auth();
         tls.enable_early_data = false;
+        tls.cert_compressors.clear();
+        tls.cert_decompressors.clear();
         let fingerprint = material.and_then(|(key, row)| {
             let mut builder = key.start(row)?;
             builder.part(b"ldap-effective", &serde_json::to_vec(&config).ok()?);

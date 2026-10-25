@@ -199,6 +199,18 @@ impl Connector {
             "invalid Kubernetes CA bundle"
         );
         let mut builder = reqwest::Client::builder()
+            .no_gzip()
+            .no_brotli()
+            .no_zstd()
+            .no_deflate()
+            .default_headers(
+                [(
+                    reqwest::header::ACCEPT_ENCODING,
+                    reqwest::header::HeaderValue::from_static("identity"),
+                )]
+                .into_iter()
+                .collect(),
+            )
             .https_only(true)
             .tls_built_in_root_certs(false)
             .no_proxy()
@@ -332,6 +344,9 @@ impl Connector {
             {
                 return Err(Error::Unavailable);
             }
+            if !crate::http::input::identity_encoding(response.headers()) {
+                return Err(Error::Unavailable);
+            }
             let mut body = Zeroizing::new(Vec::new());
             while let Some(chunk) = response.chunk().await.map_err(|_| Error::Unavailable)? {
                 if body.len() + chunk.len() > 65536 {
@@ -399,6 +414,9 @@ impl Connector {
                             .is_some_and(|v| v.trim() == "application/json")
                     })
             {
+                return Err(Error::Unavailable);
+            }
+            if !crate::http::input::identity_encoding(response.headers()) {
                 return Err(Error::Unavailable);
             }
             let mut body = Vec::new();

@@ -119,6 +119,10 @@ pub async fn drift_warnings_with_console(
     console_host: Option<&str>,
 ) -> Vec<String> {
     let client = match reqwest::Client::builder()
+        .no_gzip()
+        .no_brotli()
+        .no_zstd()
+        .no_deflate()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(3))
         .build()
@@ -127,7 +131,13 @@ pub async fn drift_warnings_with_console(
         Err(_) => return vec!["gateway drift check skipped: no HTTP client".to_string()],
     };
     let url = format!("{}/v1/routes/http", admin_url.trim_end_matches('/'));
-    let resp = match client.get(&url).bearer_auth(token).send().await {
+    let mut resp = match client
+        .get(&url)
+        .header(reqwest::header::ACCEPT_ENCODING, "identity")
+        .bearer_auth(token)
+        .send()
+        .await
+    {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
             return vec![format!(
@@ -137,12 +147,23 @@ pub async fn drift_warnings_with_console(
         }
         Err(_) => return vec![format!("gateway drift check skipped: {url} not reachable")],
     };
-    let body = match resp.bytes().await {
-        Ok(b) if b.len() <= LIMIT => b,
-        _ => {
-            return vec!["gateway drift check skipped: unreadable or oversized answer".to_string()];
+    if !crate::http::input::identity_encoding(resp.headers())
+        || resp.content_length().is_some_and(|n| n > LIMIT as u64)
+    {
+        return vec!["gateway drift check skipped: unreadable or oversized answer".to_string()];
+    }
+    let mut body = Vec::new();
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) if chunk.len() <= LIMIT - body.len() => body.extend_from_slice(&chunk),
+            Ok(None) => break,
+            _ => {
+                return vec![
+                    "gateway drift check skipped: unreadable or oversized answer".to_string(),
+                ];
+            }
         }
-    };
+    }
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&body) else {
         return vec!["gateway drift check skipped: answer is not JSON".to_string()];
     };

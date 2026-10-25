@@ -9,6 +9,10 @@
 //! scenario number on purpose (the scenario-coverage check owns `sNNN_`).
 #![allow(dead_code)]
 
+use aws_lc_rs::{
+    encoding::{AsDer, Pkcs8V1Der},
+    signature::KeyPair as _,
+};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -27,8 +31,6 @@ use hopae::provider::{
 };
 use hopae::store::types::{ManagedBy, ProviderRow, TransactionRow, TxnPurpose};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use rsa::pkcs1::EncodeRsaPrivateKey;
-use rsa::traits::PublicKeyParts;
 use serde_json::{Value, json};
 
 use crate::support::server::{Log, Served, record};
@@ -252,42 +254,20 @@ struct RsaPair {
     n_bytes: Vec<u8>,
 }
 
-struct KeygenRng;
-
-impl rsa::rand_core::RngCore for KeygenRng {
-    fn next_u32(&mut self) -> u32 {
-        let mut b = [0u8; 4];
-        self.fill_bytes(&mut b);
-        u32::from_le_bytes(b)
-    }
-    fn next_u64(&mut self) -> u64 {
-        let mut b = [0u8; 8];
-        self.fill_bytes(&mut b);
-        u64::from_le_bytes(b)
-    }
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
-        use hopae::crypto::Rng;
-        OsRng.fill(dest);
-    }
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
-}
-impl rsa::rand_core::CryptoRng for KeygenRng {}
-
 fn rsa_pairs() -> &'static [RsaPair; 2] {
     static K: OnceLock<[RsaPair; 2]> = OnceLock::new();
     K.get_or_init(|| {
         let make = |kid: &'static str| {
-            let sk = rsa::RsaPrivateKey::new(&mut KeygenRng, 2048).expect("keygen");
-            let der = sk.to_pkcs1_der().expect("der");
+            let sk = aws_lc_rs::rsa::KeyPair::generate(aws_lc_rs::rsa::KeySize::Rsa2048).unwrap();
+            let encoded: Pkcs8V1Der<'_> = sk.as_der().unwrap();
+            let private = pkcs8::PrivateKeyInfo::try_from(encoded.as_ref()).unwrap();
+            let public = aws_lc_rs::rsa::PublicKeyComponents::<Vec<u8>>::from(sk.public_key());
             RsaPair {
                 kid,
-                enc: EncodingKey::from_rsa_der(der.as_bytes()),
-                n: URL_SAFE_NO_PAD.encode(sk.n().to_bytes_be()),
-                e: URL_SAFE_NO_PAD.encode(sk.e().to_bytes_be()),
-                n_bytes: sk.n().to_bytes_be(),
+                enc: EncodingKey::from_rsa_der(private.private_key),
+                n: URL_SAFE_NO_PAD.encode(public.n.clone()),
+                e: URL_SAFE_NO_PAD.encode(public.e.clone()),
+                n_bytes: public.n.clone(),
             }
         };
         [make("fk-1"), make("fk-2")]

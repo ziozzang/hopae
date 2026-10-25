@@ -88,6 +88,7 @@ pub fn router(state: Arc<AdminState>) -> Router {
             state.clone(),
             crate::admin::delegation::middleware,
         ))
+        .layer(middleware::from_fn(crate::http::input::guard))
         .layer(middleware::from_fn_with_state(state, outer))
 }
 

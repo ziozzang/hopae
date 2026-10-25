@@ -731,16 +731,35 @@ pub fn load(path: &Path) -> Result<Config, ConfigError> {
         path: display.clone(),
         source,
     };
-    let meta = std::fs::metadata(path).map_err(io)?;
-    if meta.len() > MAX_CONFIG_BYTES {
+    use std::{io::Read, os::unix::fs::OpenOptionsExt};
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(io)?;
+    if !file.metadata().map_err(io)?.is_file() {
+        return Err(io(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "configuration must be a regular file",
+        )));
+    }
+    let mut text = String::new();
+    file.take(MAX_CONFIG_BYTES + 1)
+        .read_to_string(&mut text)
+        .map_err(io)?;
+    if text.len() as u64 > MAX_CONFIG_BYTES {
         return Err(ConfigError::TooLarge { path: display });
     }
-    let text = std::fs::read_to_string(path).map_err(io)?;
     parse(&text)
 }
 
 /// Parse and validate configuration text.
 pub fn parse(text: &str) -> Result<Config, ConfigError> {
+    if text.len() as u64 > MAX_CONFIG_BYTES {
+        return Err(ConfigError::TooLarge {
+            path: "configuration text".into(),
+        });
+    }
     let value: serde_json::Value = serde_json::from_str(text)?;
     let unknown = keys::check(&value);
     if !unknown.is_empty() {

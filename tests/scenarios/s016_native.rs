@@ -1,4 +1,5 @@
 //! The native socket re-enters the same real caller/parse/session engine.
+use rustls::pki_types::pem::PemObject as _;
 #[path = "../support/owned_port.rs"]
 mod owned_ready_port;
 use super::s004_verify::fx::Fx;
@@ -295,17 +296,19 @@ async fn native_mtls_remote_listener_identity_revocation_and_client_certificate_
     ));
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut roots = rustls::RootCertStore::empty();
-    for cert in rustls_pemfile::certs(&mut std::fs::read(root.join("ca.pem")).unwrap().as_slice()) {
+    for cert in rustls::pki_types::CertificateDer::pem_slice_iter(
+        &std::fs::read(root.join("ca.pem")).unwrap(),
+    ) {
         roots.add(cert.unwrap()).unwrap();
     }
-    let certs =
-        rustls_pemfile::certs(&mut std::fs::read(root.join("client.pem")).unwrap().as_slice())
-            .collect::<Result<Vec<_>, _>>()
-            .unwrap();
-    let key = rustls_pemfile::private_key(
-        &mut std::fs::read(root.join("client.key")).unwrap().as_slice(),
+    let certs = rustls::pki_types::CertificateDer::pem_slice_iter(
+        &std::fs::read(root.join("client.pem")).unwrap(),
     )
-    .unwrap()
+    .collect::<Result<Vec<_>, _>>()
+    .unwrap();
+    let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(
+        &std::fs::read(root.join("client.key")).unwrap(),
+    )
     .unwrap();
     let mut client = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()

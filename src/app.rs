@@ -1197,33 +1197,19 @@ impl Bound {
             }
         };
         // Connect info: the portal's trusted-proxy rule needs the TCP peer.
-        let portal = axum::serve(
-            self.portal,
-            routers
-                .portal
-                .into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(wait(stop_rx.clone()));
-        let gateway = axum::serve(
-            self.gateway,
-            routers
-                .gateway
-                .into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(wait(stop_rx.clone()));
+        let portal =
+            hangang_runtime::serve_http(self.portal, routers.portal, wait(stop_rx.clone()));
+        let gateway =
+            hangang_runtime::serve_http(self.gateway, routers.gateway, wait(stop_rx.clone()));
         let admin = async {
             match (self.admin, routers.admin) {
                 (Some((l, _)), Some(router)) => {
                     if let Some(tls) = self.admin_tls {
                         hangang_runtime::serve_https(l, tls, router, wait(stop_rx.clone())).await
                     } else {
-                        axum::serve(
-                            l,
-                            router.into_make_service_with_connect_info::<SocketAddr>(),
-                        )
-                        .with_graceful_shutdown(wait(stop_rx.clone()))
-                        .await
-                        .map_err(anyhow::Error::from)
+                        hangang_runtime::serve_http(l, router, wait(stop_rx.clone()))
+                            .await
+                            .map_err(anyhow::Error::from)
                     }
                 }
                 _ => Ok::<(), anyhow::Error>(()),

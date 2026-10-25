@@ -149,9 +149,14 @@ pub async fn read_body(
     if declared.is_some_and(|n| n > MAX_BODY_BYTES) {
         return Err(too_large());
     }
-    axum::body::to_bytes(body, MAX_BODY_BYTES)
+    crate::http::input::read(body, MAX_BODY_BYTES)
         .await
-        .map_err(|_| too_large())
+        .map_err(|error| match error {
+            crate::http::input::ReadError::TooLarge => too_large(),
+            crate::http::input::ReadError::Timeout => {
+                bare_error(req, StatusCode::REQUEST_TIMEOUT, "request_timeout")
+            }
+        })
 }
 
 #[cfg(test)]

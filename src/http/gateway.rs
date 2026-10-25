@@ -213,6 +213,7 @@ impl GatewayState {
 pub fn router(state: Arc<GatewayState>) -> Router {
     Router::new()
         .route(hangang::VERIFY_PATH, get(verify))
+        .layer(axum::middleware::from_fn(crate::http::input::guard))
         .with_state(state)
 }
 

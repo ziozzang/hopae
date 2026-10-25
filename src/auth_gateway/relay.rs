@@ -3,6 +3,7 @@ use super::breaker::Circuit;
 use super::{PrincipalKind, Subject, VerifiedEvidence, runtime::Error};
 use crate::provider::oidc::http::{EndpointPolicy, Fetcher};
 use anyhow::{Result, ensure};
+use rustls::pki_types::pem::PemObject as _;
 use serde::{Deserialize, Serialize};
 use std::{sync::Arc, time::Duration};
 
@@ -125,9 +126,9 @@ impl Connector {
                 "invalid verifier trust bounds"
             );
             let mut roots = Vec::new();
-            for item in rustls_pemfile::read_all(&mut bytes.as_slice()) {
+            for item in <(rustls::pki_types::pem::SectionKind, Vec<u8>)>::pem_slice_iter(&bytes) {
                 let item = item.map_err(|_| anyhow::anyhow!("invalid verifier trust"))?;
-                let rustls_pemfile::Item::X509Certificate(cert) = item else {
+                let (rustls::pki_types::pem::SectionKind::Certificate, cert) = item else {
                     anyhow::bail!("invalid verifier trust");
                 };
                 roots.push(

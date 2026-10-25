@@ -9,6 +9,7 @@ pub mod csrf;
 pub mod denials;
 #[cfg(feature = "test-hooks")]
 pub mod hooks;
+pub mod input;
 pub mod portal;
 pub mod security;
 

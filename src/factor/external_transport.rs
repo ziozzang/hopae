@@ -7,6 +7,7 @@ use crate::{
     provider::oidc::http::{EndpointPolicy, Fetcher},
 };
 use anyhow::{Result, ensure};
+use rustls::pki_types::pem::PemObject as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::PathBuf, sync::Arc, time::Duration};
@@ -151,8 +152,8 @@ impl Connector {
             (&mut file).take(1024 * 1024 + 1).read_to_end(&mut bytes)?;
             ensure!(bytes.len() <= 1024 * 1024, "factor CA file exceeds limit");
             fingerprint.update(Sha256::digest(&bytes));
-            let certs = rustls_pemfile::certs(&mut bytes.as_slice())
-                .collect::<std::io::Result<Vec<_>>>()?;
+            let certs = rustls::pki_types::CertificateDer::pem_slice_iter(&bytes)
+                .collect::<Result<Vec<_>, _>>()?;
             ensure!(
                 (1..=64).contains(&certs.len()),
                 "invalid factor CA certificate count"
@@ -407,12 +408,10 @@ pub(crate) mod tests {
             ]);
             let cert = std::fs::read(directory.path().join("server.pem")).unwrap();
             let key = std::fs::read(directory.path().join("server.key")).unwrap();
-            let certs = rustls_pemfile::certs(&mut cert.as_slice())
-                .collect::<std::io::Result<Vec<_>>>()
+            let certs = rustls::pki_types::CertificateDer::pem_slice_iter(&cert)
+                .collect::<Result<Vec<_>, _>>()
                 .unwrap();
-            let key = rustls_pemfile::private_key(&mut key.as_slice())
-                .unwrap()
-                .unwrap();
+            let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(&key).unwrap();
             let config = rustls::ServerConfig::builder()
                 .with_no_client_auth()
                 .with_single_cert(certs, key)

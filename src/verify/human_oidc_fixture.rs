@@ -1,38 +1,20 @@
 //! Owned in-process OIDC issuer: real JWT signature, nonce and PKCE exchanges.
 use crate::crypto::{Clock, TestClock};
+use aws_lc_rs::{
+    encoding::{AsDer, Pkcs8V1Der},
+    signature::KeyPair as _,
+};
 use axum::{
     Json, Router,
     extract::{Form, Query, State},
     response::Redirect,
     routing::{get, post},
 };
-use rsa::{pkcs1::EncodeRsaPrivateKey, traits::PublicKeyParts};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, OnceLock},
 };
-struct Entropy;
-impl rsa::rand_core::RngCore for Entropy {
-    fn next_u32(&mut self) -> u32 {
-        let mut b = [0; 4];
-        self.fill_bytes(&mut b);
-        u32::from_le_bytes(b)
-    }
-    fn next_u64(&mut self) -> u64 {
-        let mut b = [0; 8];
-        self.fill_bytes(&mut b);
-        u64::from_le_bytes(b)
-    }
-    fn fill_bytes(&mut self, b: &mut [u8]) {
-        crate::crypto::Rng::fill(&crate::crypto::OsRng, b)
-    }
-    fn try_fill_bytes(&mut self, b: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-        self.fill_bytes(b);
-        Ok(())
-    }
-}
-impl rsa::rand_core::CryptoRng for Entropy {}
 struct Key {
     encoding: jsonwebtoken::EncodingKey,
     n: String,
@@ -41,11 +23,14 @@ struct Key {
 fn key() -> &'static Key {
     static KEY: OnceLock<Key> = OnceLock::new();
     KEY.get_or_init(|| {
-        let k = rsa::RsaPrivateKey::new(&mut Entropy, 2048).unwrap();
+        let k = aws_lc_rs::rsa::KeyPair::generate(aws_lc_rs::rsa::KeySize::Rsa2048).unwrap();
+        let encoded: Pkcs8V1Der<'_> = k.as_der().unwrap();
+        let private = pkcs8::PrivateKeyInfo::try_from(encoded.as_ref()).unwrap();
+        let public = aws_lc_rs::rsa::PublicKeyComponents::<Vec<u8>>::from(k.public_key());
         Key {
-            encoding: jsonwebtoken::EncodingKey::from_rsa_der(k.to_pkcs1_der().unwrap().as_bytes()),
-            n: data_encoding::BASE64URL_NOPAD.encode(&k.n().to_bytes_be()),
-            e: data_encoding::BASE64URL_NOPAD.encode(&k.e().to_bytes_be()),
+            encoding: jsonwebtoken::EncodingKey::from_rsa_der(private.private_key),
+            n: data_encoding::BASE64URL_NOPAD.encode(&public.n.clone()),
+            e: data_encoding::BASE64URL_NOPAD.encode(&public.e.clone()),
         }
     })
 }

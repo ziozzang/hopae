@@ -123,6 +123,10 @@ impl Fetcher {
         // A failed TLS/client initialization fences every send. The fallback
         // only constructs request builders; it must never perform an exchange.
         let mut builder = reqwest::Client::builder()
+            .no_gzip()
+            .no_brotli()
+            .no_zstd()
+            .no_deflate()
             // No automatic environment proxy (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY):
             // a proxy resolves the destination itself, which would bypass the
             // address vetting below (G7-IDP-03).
@@ -158,6 +162,10 @@ impl Fetcher {
         roots: Vec<reqwest::Certificate>,
     ) -> Result<Self, ProviderError> {
         let mut builder = reqwest::Client::builder()
+            .no_gzip()
+            .no_brotli()
+            .no_zstd()
+            .no_deflate()
             .https_only(true)
             .no_proxy()
             .redirect(Policy::none())
@@ -186,11 +194,15 @@ impl Fetcher {
     }
 
     pub fn get(&self, url: &url::Url) -> reqwest::RequestBuilder {
-        self.client.get(url.clone())
+        self.client
+            .get(url.clone())
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
     }
 
     pub fn post(&self, url: &url::Url) -> reqwest::RequestBuilder {
-        self.client.post(url.clone())
+        self.client
+            .post(url.clone())
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
     }
 
     /// Send and read at most [`MAX_BODY_BYTES`]. A 3xx answer is returned as
@@ -220,6 +232,9 @@ impl Fetcher {
         }
         let exchange = self.circuits.admit(request.url())?;
         let mut resp = self.client.execute(request).await.map_err(classify)?;
+        if !crate::http::input::identity_encoding(resp.headers()) {
+            return Err(ProviderError::ProviderResponseInvalid);
+        }
         let status = resp.status().as_u16();
         let content_type = resp
             .headers()

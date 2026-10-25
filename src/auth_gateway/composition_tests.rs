@@ -2,6 +2,7 @@
 use super::super::composition::{Credential, Mode};
 use super::*;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use rustls::pki_types::pem::PemObject as _;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
@@ -99,12 +100,10 @@ impl Peer {
         let ca = std::fs::read(root.path().join("ca.pem")).unwrap();
         let cert = std::fs::read(root.path().join("server.pem")).unwrap();
         let key = std::fs::read(root.path().join("server.key")).unwrap();
-        let certs = rustls_pemfile::certs(&mut cert.as_slice())
-            .collect::<std::io::Result<Vec<_>>>()
+        let certs = rustls::pki_types::CertificateDer::pem_slice_iter(&cert)
+            .collect::<Result<Vec<_>, _>>()
             .unwrap();
-        let key = rustls_pemfile::private_key(&mut key.as_slice())
-            .unwrap()
-            .unwrap();
+        let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(&key).unwrap();
         let tls = tokio_rustls::TlsAcceptor::from(Arc::new(
             rustls::ServerConfig::builder()
                 .with_no_client_auth()

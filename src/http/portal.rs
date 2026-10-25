@@ -52,6 +52,7 @@ pub fn router(state: PortalState) -> Router {
         // Innermost first: the cap runs inside the request-id/header layer, so
         // even its 503 carries the security headers and an id.
         .layer(middleware::from_fn_with_state(state.clone(), limit))
+        .layer(middleware::from_fn(crate::http::input::guard))
         .layer(middleware::from_fn_with_state(state.clone(), outer))
         .with_state(state)
 }

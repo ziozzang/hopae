@@ -262,9 +262,19 @@ async fn read_form(st: &PortalState, rq: &Rq, parts: &Parts, body: Body) -> Resu
     {
         return Err(error_response(rq.t(), rq.rid(), ErrorPage::TooLarge));
     }
-    let bytes = axum::body::to_bytes(body, MAX_BODY_BYTES)
+    let bytes = crate::http::input::read(body, MAX_BODY_BYTES)
         .await
-        .map_err(|_| error_response(rq.t(), rq.rid(), ErrorPage::TooLarge))?;
+        .map_err(|error| {
+            let page = match error {
+                crate::http::input::ReadError::TooLarge => ErrorPage::TooLarge,
+                crate::http::input::ReadError::Timeout => ErrorPage::BadRequest,
+            };
+            let mut response = error_response(rq.t(), rq.rid(), page);
+            if error == crate::http::input::ReadError::Timeout {
+                *response.status_mut() = StatusCode::REQUEST_TIMEOUT;
+            }
+            response
+        })?;
     Ok(Form(Params(
         form_urlencoded::parse(&bytes)
             .map(|(k, v)| (k.into_owned(), v.into_owned()))

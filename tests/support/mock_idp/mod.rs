@@ -6,6 +6,10 @@
 
 pub mod profiles;
 
+use aws_lc_rs::{
+    encoding::{AsDer, Pkcs8V1Der},
+    signature::KeyPair as _,
+};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -18,8 +22,6 @@ use axum::response::Response;
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use rsa::pkcs1::EncodeRsaPrivateKey;
-use rsa::traits::PublicKeyParts;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
@@ -28,33 +30,6 @@ use super::server::{Log, Served, record};
 use profiles::{AuthTime, Behavior, Profile};
 
 /// Adapts the OS source to the `rand_core` 0.6 traits the `rsa` crate wants.
-struct KeygenRng;
-
-impl rsa::rand_core::RngCore for KeygenRng {
-    fn next_u32(&mut self) -> u32 {
-        let mut b = [0u8; 4];
-        self.fill_bytes(&mut b);
-        u32::from_le_bytes(b)
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        let mut b = [0u8; 8];
-        self.fill_bytes(&mut b);
-        u64::from_le_bytes(b)
-    }
-
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
-        use hopae::crypto::Rng;
-        hopae::crypto::OsRng.fill(dest);
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
-}
-
-impl rsa::rand_core::CryptoRng for KeygenRng {}
 
 struct KeyMaterial {
     kid: String,
@@ -69,13 +44,15 @@ fn keys() -> &'static [KeyMaterial; 3] {
     static KEYS: OnceLock<[KeyMaterial; 3]> = OnceLock::new();
     KEYS.get_or_init(|| {
         let make = |kid: &str| {
-            let sk = rsa::RsaPrivateKey::new(&mut KeygenRng, 2048).expect("rsa keygen");
-            let der = sk.to_pkcs1_der().expect("pkcs1 der");
+            let sk = aws_lc_rs::rsa::KeyPair::generate(aws_lc_rs::rsa::KeySize::Rsa2048).unwrap();
+            let encoded: Pkcs8V1Der<'_> = sk.as_der().unwrap();
+            let private = pkcs8::PrivateKeyInfo::try_from(encoded.as_ref()).unwrap();
+            let public = aws_lc_rs::rsa::PublicKeyComponents::<Vec<u8>>::from(sk.public_key());
             KeyMaterial {
                 kid: kid.to_string(),
-                enc: EncodingKey::from_rsa_der(der.as_bytes()),
-                n: URL_SAFE_NO_PAD.encode(sk.n().to_bytes_be()),
-                e: URL_SAFE_NO_PAD.encode(sk.e().to_bytes_be()),
+                enc: EncodingKey::from_rsa_der(private.private_key),
+                n: URL_SAFE_NO_PAD.encode(public.n.clone()),
+                e: URL_SAFE_NO_PAD.encode(public.e.clone()),
             }
         };
         [make("key-1"), make("key-2"), make("rogue")]
