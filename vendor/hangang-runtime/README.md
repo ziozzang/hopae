@@ -13,7 +13,7 @@ Initial scope: mandatory gRPC mTLS, bounded TLS files, connection admission (2,0
 
 No policy, SQL, provider or ontology ownership. Native codecs, supervision, listener handover and telemetry remain future extractions. This library preserves independent server deployment.
 
-The shared TLS parser also builds native/management mTLS configurations. `serve_https` provides bounded HTTP/1.1 management connections (2,048), 3-second TLS handshake, 64 headers/32 KiB buffer, 5-second header read, 300-second connection lifetime and 5-second shutdown drain. Handler roles and body limits stay domain owned; this is not the native decision protocol.
+The shared TLS parser also builds native/management mTLS configurations. `serve_https` provides bounded HTTP/1.1 management connections (2,048), 3-second TLS handshake, 64 headers/32 KiB buffer, 5-second header read, 300-second connection retirement, up to 30 seconds for in-flight requests/responses to complete, and 5-second server-shutdown drain. Retirement disables keep-alive rather than cancelling active work. Handler roles and body limits stay domain owned; this is not the native decision protocol.
 
 `serve_connections` shares bounded TCP admission and connection-task ownership.
 It preserves actual peer addresses, applies TCP_NODELAY, rejects excess sockets,

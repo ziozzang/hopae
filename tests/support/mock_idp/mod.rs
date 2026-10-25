@@ -29,8 +29,7 @@ pub use super::server::RecordedRequest;
 use super::server::{Log, Served, record};
 use profiles::{AuthTime, Behavior, Profile};
 
-/// Adapts the OS source to the `rand_core` 0.6 traits the `rsa` crate wants.
-
+/// Signing key and public JWK components for the mock identity provider.
 struct KeyMaterial {
     kid: String,
     enc: EncodingKey,

@@ -18,6 +18,9 @@ tonic = { version = "0.14.6", features = ["tls-ring"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1.1.5", features = ["time"] }
 [dev-dependencies]
+hyper = { version = "1", features = ["client", "http2"] }
+http-body-util = "0.1"
+tokio = { version = "1", features = ["test-util"] }
 prost = "0.14"
 tonic-prost = "0.14"
 tempfile = "3"

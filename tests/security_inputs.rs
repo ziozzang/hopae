@@ -97,7 +97,7 @@ fn security_configuration_has_read_size_depth_and_regular_file_bounds() {
     std::thread::spawn(move || {
         let _ = send.send(hopae::config::load(&fifo).is_err());
     });
-    assert_eq!(receive.recv_timeout(Duration::from_secs(2)).unwrap(), true);
+    assert!(receive.recv_timeout(Duration::from_secs(2)).unwrap());
     let nested = format!("{}0{}", "[".repeat(256), "]".repeat(256));
     assert!(hopae::config::parse(&nested).is_err());
     assert!(KeySet::parse(nested.as_bytes()).is_err());
@@ -126,7 +126,7 @@ async fn malicious_http(
     let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
         let mut request = [0; 4096];
-        stream.read(&mut request).await.unwrap();
+        assert!(stream.read(&mut request).await.unwrap() > 0);
         stream
             .write_all(format!("HTTP/1.1 200 OK\r\n{header}\r\n\r\n").as_bytes())
             .await

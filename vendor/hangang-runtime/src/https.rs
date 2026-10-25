@@ -7,7 +7,10 @@ use hyper_util::{
 use rustls::pki_types::pem::PemObject as _;
 use rustls::{RootCertStore, ServerConfig, server::WebPkiClientVerifier};
 use std::{future::Future, io::Read, path::Path, sync::Arc, time::Duration};
-use tokio::{net::TcpListener, time::timeout};
+use tokio::{
+    net::TcpListener,
+    time::{sleep, timeout},
+};
 pub fn tls_config(cert: &Path, key: &Path, ca: &Path, alpn: &[&[u8]]) -> Result<Arc<ServerConfig>> {
     fn bytes(path: &Path) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
@@ -80,14 +83,16 @@ pub async fn serve_https(
                         .header_read_timeout(Duration::from_secs(5))
                         .max_headers(64)
                         .max_buf_size(32 * 1024);
-                    let _ = timeout(
-                        Duration::from_secs(300),
-                        builder.serve_connection(
-                            TokioIo::new(stream),
-                            TowerToHyperService::new(router),
-                        ),
-                    )
-                    .await;
+                    let connection = builder
+                        .serve_connection(TokioIo::new(stream), TowerToHyperService::new(router));
+                    tokio::pin!(connection);
+                    tokio::select! {
+                        biased;
+                        _ = sleep(Duration::from_secs(300)) => {},
+                        _ = &mut connection => return,
+                    }
+                    connection.as_mut().graceful_shutdown();
+                    let _ = timeout(crate::http::CONNECTION_DRAIN, connection).await;
                 }
             }
         },

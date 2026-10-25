@@ -4,7 +4,14 @@ use hyper_util::{
     service::TowerToHyperService,
 };
 use std::{future::Future, io, num::NonZeroUsize, sync::Arc, time::Duration};
-use tokio::{net::TcpListener, time::timeout};
+use tokio::{
+    net::TcpListener,
+    time::{sleep, timeout},
+};
+
+// Allow the existing body-read (5 s) and provider-call (10 s) budgets, plus
+// response delivery. Retirement never extends this allowance for new requests.
+pub(crate) const CONNECTION_DRAIN: Duration = Duration::from_secs(30);
 
 pub async fn serve_http(
     listener: TcpListener,
@@ -57,7 +64,18 @@ pub async fn serve_http(
                         if seen.is_err() { return; }
                     }
                 }
-                let _ = timeout(Duration::from_secs(295), connection).await;
+                // Retire admission first. Dropping the connection at this point
+                // would cancel a handler or response that started just before it.
+                tokio::select! {
+                    biased;
+                    _ = sleep(Duration::from_secs(295)) => {},
+                    _ = &mut connection => return,
+                }
+                // Hyper disables HTTP/1 keep-alive (Connection: close when headers
+                // are still writable), or sends HTTP/2 GOAWAY. Continue polling so
+                // existing handlers and response bodies can finish under pressure.
+                connection.as_mut().graceful_shutdown();
+                let _ = timeout(CONNECTION_DRAIN, connection).await;
             }
         },
         shutdown,
@@ -118,3 +136,7 @@ mod tests {
         task.abort();
     }
 }
+
+#[cfg(test)]
+#[path = "http/lifetime_tests.rs"]
+mod lifetime_tests;
