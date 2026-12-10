@@ -107,7 +107,7 @@ unsafe configuration.
 
 - Given: `insecure_cookie.json` (`cookie.secure = false`) and `unauthenticated_caller.json` (`gateway.allow_unauthenticated_caller = true`).
 - When: `--check` and `run`.
-- Then: both print `WARNING: insecure cookie mode (development only)` or `WARNING: verify caller authentication disabled (development only)` to stderr; the health body reports `insecure_mode=true` or `unauthenticated_caller=true`; `--strict` exits 2 for either.
+- Then: preflight warns for either setting and `--strict` exits 2. Insecure cookies produce a startup warning and `insecure_mode=true` in health. Allowing unauthenticated callers makes `run` exit 2 before creating the store or opening listeners.
 
 ## Observability expectations
 

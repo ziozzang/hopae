@@ -24,6 +24,7 @@ use crate::verify::types::VerifyLimits;
 
 /// Largest configuration file accepted, in bytes.
 const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
+pub(crate) const CALLER_AUTH_REQUIRED: &str = "gateway.allow_unauthenticated_caller must be false to serve. Configure gateway.caller_key_env.";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1748,8 +1749,7 @@ impl Config {
     pub fn warnings(&self) -> Vec<String> {
         let mut w = Vec::new();
         if self.gateway.allow_unauthenticated_caller {
-            w.push("gateway.allow_unauthenticated_caller is true: development only".to_string());
-            w.push("WARNING: verify caller authentication disabled (development only)".to_string());
+            w.push(CALLER_AUTH_REQUIRED.to_string());
         }
         if !self.cookie.secure {
             w.push("WARNING: insecure cookie mode (development only)".to_string());

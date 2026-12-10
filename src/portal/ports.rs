@@ -118,7 +118,7 @@ pub enum LoginVisit {
 pub enum CallbackOutcome {
     /// Session created or reused: redirect to the return target with the handoff code.
     Redirect(Redirect),
-    /// `linking.on_conflict = link_required`: "sign in with <provider> to connect it".
+    /// `linking.on_conflict = link_required`: show the existing sign-in method when known.
     LinkNotice {
         via_provider: Option<String>,
     },

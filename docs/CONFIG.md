@@ -1,6 +1,6 @@
 # Configuration reference
 
-<!-- doc-rev: 35 -->
+<!-- doc-rev: 36 -->
 
 [Documentation](README.md) · [한국어](ko/CONFIG.md)
 
@@ -98,9 +98,9 @@ table, [Management console](#management-console).
 | Key | Type | Default | Constraints and meaning |
 | --- | --- | --- | --- |
 | `gateway.kind` | `hangang` | required | Gateway adapter ([ADR-0013](adr/0013-gateway-adapter-boundary.md)). Other kinds are later work. |
-| `gateway.caller_key_env` | string, environment variable name | none | Variable holding the caller key the gateway sends in `x-hopae-gateway-key` (gateway change HC-3). Required unless `gateway.allow_unauthenticated_caller` is `true`; the variable must be set and non-empty at start (otherwise exit `2`). Name pattern `[A-Za-z_][A-Za-z0-9_]*`. |
+| `gateway.caller_key_env` | string, environment variable name | none | Variable holding the caller key the gateway sends in `x-hopae-gateway-key` (gateway change HC-3). Required to serve. The variable must be set and non-empty at start (otherwise exit `2`). Name pattern `[A-Za-z_][A-Za-z0-9_]*`. |
 | `gateway.caller_key_next_env` | string, environment variable name | none | Second accepted caller key during rotation ([ADR-0005](adr/0005-gateway-contract-and-versioning.md)). Requires `caller_key_env`, must differ from it, and the variable must be non-empty at start. `--check` warns when it has been configured for more than 7 days. |
-| `gateway.allow_unauthenticated_caller` | boolean | `false` | Development only: skip caller-key authentication. Produces a warning at `--check` and at start (and `unauthenticated_caller` in the health body); `--strict` rejects it. |
+| `gateway.allow_unauthenticated_caller` | boolean | `false` | Setting this to `true` prevents startup (exit `2`), including on loopback. Plain `--check` warns and `--check --strict` rejects it. For development, configure a separate shared caller key. |
 | `gateway.verify_budget_ms` | integer | `400` | Total time one verify call may take, 1 to 10000. Keep it below the gateway route's `auth.timeout_ms`; `--check` prints `auth.timeout_ms` as budget plus 100, capped at 5000. |
 | `gateway.admin_url` | string, URL | none | Base URL of the gateway's admin API (`http` or `https`, with a host, no credentials). Used only by `hopae --check`, together with `gateway.readonly_token_env`. |
 | `gateway.readonly_token_env` | string, environment variable name | none | Variable holding a read-only gateway credential. Used only by `hopae --check` to warn about application hosts without a route; the full drift report is M2. |
@@ -151,7 +151,7 @@ is the existing OIDC provider; LDAP has owned LDAPS/StartTLS runtime qualificati
 | `providers[].allowed_email_domains` | array of domains | `[]` | Plain domain names; non-empty restricts sign-in to those email domains. Enforced by the identity layer; only a verified email address is considered. |
 | `providers[].authoritative_domains` | array of domains | `[]` | Domains for which this provider is authoritative for email ([ADR-0011](adr/0011-account-linking-policy.md)). |
 | `providers[].auto_link` | boolean | `false` | Link a sign-in to an existing user without confirmation when the policy allows it. |
-| `providers[].trust_email` | boolean | `false` | Treat the provider's email claim as verified. |
+| `providers[].trust_email` | boolean | `false` | Legacy OIDC setting accepted for compatibility. Only an explicit true verification flag from the source of the address verifies it. If the flag is absent, a domain allowlist refuses sign-in and new accounts cannot use the address as a verified primary email. |
 
 Provider settings `preset`, `userinfo`, `id_token_typ`, `reauth` and
 `reauth_prompt` are read by the OIDC provider from the provider row's stored

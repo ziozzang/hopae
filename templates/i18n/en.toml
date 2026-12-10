@@ -36,8 +36,8 @@
 "signedout.again" = "Sign in again to {app}"
 
 "link.title" = "Account already exists"
-"link.body" = "This email address already belongs to an account. Sign in with {provider} to connect it."
-"link.body_generic" = "This email address already belongs to an account. Sign in with the method you used before to connect it."
+"link.body" = "This email address already belongs to an account. Sign in to your existing account with {provider}. Account linking is unavailable."
+"link.body_generic" = "This email address already belongs to an account. Sign in with the method you used before. Account linking is unavailable."
 
 "reauth.unavailable_title" = "Sign in again"
 "reauth.unavailable_body" = "This action needs a fresh sign-in with {provider}, which is no longer available. Sign out, then sign in again."

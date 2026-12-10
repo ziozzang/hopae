@@ -883,39 +883,41 @@ fn s013_a4_literal_secret_rejected() {
 
 #[test]
 fn s013_a5_insecure_modes_loud() {
-    let cases = [
-        (
-            "insecure_cookie",
-            "WARNING: insecure cookie mode (development only)",
-        ),
-        (
-            "unauthenticated_caller",
-            "WARNING: verify caller authentication disabled (development only)",
-        ),
-    ];
-    for (name, warning) in cases {
-        let dir = tempfile::tempdir().unwrap();
-        let cfg = fixture_in(dir.path(), name);
-        let out = check(&cfg, BOTH, &[]);
-        assert_eq!(out.code, Some(0), "{name}: {}", out.all());
-        assert!(out.stderr.contains(warning), "{name}: {}", out.stderr);
-        assert_eq!(check(&cfg, BOTH, &["--strict"]).code, Some(2), "{name}");
-        let mut s = Serve::start(&cfg, BOTH, "a5");
-        assert!(s.stderr().contains(warning), "{name}: {}", s.stderr());
-        assert_eq!(s.terminate(), Some(0));
-    }
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = fixture_in(dir.path(), "insecure_cookie");
+    let warning = "WARNING: insecure cookie mode (development only)";
+    let out = check(&cfg, BOTH, &[]);
+    assert_eq!(out.code, Some(0));
+    assert!(out.stderr.contains(warning));
+    assert_eq!(check(&cfg, BOTH, &["--strict"]).code, Some(2));
+    let mut s = Serve::start(&cfg, BOTH, "a5");
+    assert!(s.stderr().contains(warning));
+    let health = get(s.portal, "/healthz").json();
+    assert_eq!(health["insecure_mode"], true);
+    assert_eq!(health["unauthenticated_caller"], false);
+    assert_eq!(s.terminate(), Some(0));
 }
 
 #[test]
-fn extra_s013_a5_health_body_reports_insecure_flags() {
-    for (name, flag) in [
-        ("insecure_cookie", "insecure_mode"),
-        ("unauthenticated_caller", "unauthenticated_caller"),
-    ] {
-        let dir = tempfile::tempdir().unwrap();
-        let cfg = fixture_in(dir.path(), name);
-        let s = Serve::start(&cfg, BOTH, "a5h");
-        assert_eq!(get(s.portal, "/healthz").json()[flag], true, "{name}");
+fn unauthenticated_caller_refused_before_store_or_listeners() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = load_fixture(dir.path(), "unauthenticated_caller");
+    // Keep even a regressed server from serving indefinitely.
+    let occupied = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    config["listen"]["portal"] = json!(occupied.local_addr().unwrap().to_string());
+    for key in [None, Some(KEY_ENV)] {
+        if let Some(name) = key {
+            config["gateway"]["caller_key_env"] = json!(name);
+        }
+        let cfg = write_value(dir.path(), "unsafe.json", &config);
+        let out = run_cmd(&cfg, BOTH);
+        assert_eq!(out.code, Some(2));
+        assert!(out.stderr.contains("gateway.allow_unauthenticated_caller"));
+        assert!(!dir.path().join("state").exists());
+        let preflight = check(&cfg, BOTH, &[]);
+        assert_eq!(preflight.code, Some(0));
+        assert!(preflight.stderr.contains("serve"));
+        assert_eq!(check(&cfg, BOTH, &["--strict"]).code, Some(2));
     }
 }
 

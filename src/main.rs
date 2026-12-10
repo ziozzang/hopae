@@ -323,6 +323,9 @@ fn serve(cfg: Config) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
+            if e.is::<config::ConfigError>() {
+                return config_failure(e);
+            }
             if e.downcast_ref::<app::StoreLocked>().is_some() {
                 eprintln!("error: {e}");
                 return ExitCode::from(EXIT_CONFIG);

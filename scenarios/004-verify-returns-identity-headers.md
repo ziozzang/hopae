@@ -151,7 +151,7 @@ contract answers a status the gateway treats as denial.
 
 - Given: valid `H1`; `gateway.allow_unauthenticated_caller` unset; `gateway.caller_key_next_env` unset.
 - When: verify without `x-hopae-gateway-key`, then with a wrong value, then with the right value but also a second copy of the header.
-- Then: `403` with `x-hopae-reason: caller_unauthorized` for all three; no store read (store call counter stays at zero); no transaction; no binding cookie; metric `hopae_verify_unauthorized_total = 3`; the comparison is constant-time (unit test on the compare function with equal-length inputs). With `gateway.allow_unauthenticated_caller = true` the first request is processed as S004-1 and preflight had printed the warning. With `gateway.caller_key_next_env` set to a second variable, a verify presenting either the current or the next value is processed as S004-1 and a verify presenting a third value is refused; the metric labels the accepted key (`current`, `next`) so the operator can see when the gateway has switched.
+- Then: `403` with `x-hopae-reason: caller_unauthorized` for all three; no store read (store call counter stays at zero); no transaction; no binding cookie; metric `hopae_verify_unauthorized_total = 3`; the comparison is constant-time (unit test on the compare function with equal-length inputs). With `gateway.allow_unauthenticated_caller = true`, startup is refused before a request can be served (S013-A5). With `gateway.caller_key_next_env` set to a second variable, a verify presenting either the current or the next value is processed as S004-1 and a verify presenting a third value is refused; the metric labels the accepted key (`current`, `next`) so the operator can see when the gateway has switched.
 
 ## Observability expectations
 

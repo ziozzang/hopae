@@ -1973,6 +1973,32 @@ async fn g7_idp02_unverified_email_does_not_pass_the_domain_allowlist() {
     assert!(k.callback(&state, Some(&k.p1), None).await.is_ok());
 }
 
+#[tokio::test]
+async fn domain_allowlist_requires_verification_even_with_legacy_trust_email() {
+    use hopae::provider::oidc::claims::{Rules, build};
+    let k = Kit::with(Opts {
+        allowed_domains: vec!["corp.test".into()],
+        ..Opts::default()
+    })
+    .await;
+    k.mock.set(|| {
+        Ok(build(
+            &serde_json::json!({"sub":"fixture", "email":"person@corp.test"}),
+            None,
+            &Rules {
+                authoritative_domains: &[],
+                trust_email: true,
+            },
+        ))
+    });
+    let t = k.start(APP, "/", Some(&k.b1)).await;
+    let state = k.redirect(&t.transaction, &k.p1).await;
+    let result = k.callback(&state, Some(&k.p1), None).await;
+    assert!(matches!(result, Err(ref err) if err.reason() == reasons::EMAIL_DOMAIN_NOT_ALLOWED));
+    assert_eq!(k.count("SELECT COUNT(*) FROM users"), 0);
+    assert_eq!(k.count("SELECT COUNT(*) FROM sessions"), 0);
+}
+
 /// G7-IDP-04: two concurrent callbacks for distinct subjects asserting the
 /// same verified email produce one user; the loser meets `link_required`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
