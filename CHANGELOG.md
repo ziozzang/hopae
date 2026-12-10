@@ -8,6 +8,23 @@ project adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## Unreleased
 
+- Servers refuse to start with `gateway.allow_unauthenticated_caller: true`. Set it to
+  `false` and configure the same caller key on Hopae and the gateway before upgrading.
+- OIDC email admission requires an explicit affirmative verification claim, including
+  when legacy `trust_email` is enabled. Providers that omit it can no longer satisfy a
+  domain allowlist or supply a verified primary address for a new user.
+- LDAP now performs a second TLS bind for both an unknown username and a wrong password.
+- The portal directs users to their existing sign-in method when account linking is unavailable.
+
+## 0.0.10 — 2026-10-15
+
+- Added native workload authentication receipts, an observed SDK client and opt-in
+  workload credential projection with shared replay checks.
+
+## 0.0.9 — 2026-10-15
+
+- Added bounded service-provider composition and explicit verifier CA snapshots.
+
 ## 0.0.8 — 2026-10-15
 
 ### Added

@@ -4,8 +4,8 @@
 //! Authority rule (ADR-0010, ADR-0011): `email_authoritative` is true only
 //! when the ID token itself carries `email_verified: true` and an `hd` claim
 //! that is one of the provider's `authoritative_domains` AND the address is in
-//! that same domain. `trust_email` can make an address count as verified when
-//! the provider sends no flag at all, but never makes it authoritative.
+//! that same domain. Verification requires an affirmative flag from the
+//! same source as the email address.
 
 use serde_json::{Map, Value};
 
@@ -18,6 +18,7 @@ const MAX_PICTURE_BYTES: usize = 2048;
 pub struct Rules<'a> {
     /// Lower-case domains.
     pub authoritative_domains: &'a [String],
+    /// Legacy configuration field. Verification always requires an explicit claim.
     pub trust_email: bool,
 }
 
@@ -62,8 +63,7 @@ pub fn build(token: &Value, userinfo: Option<&Value>, rules: &Rules<'_>) -> Prov
         .and_then(|src| s(src, "email"))
         .and_then(|e| NormalizedEmail::parse(e).ok());
     let claimed = email_src.and_then(|src| flag(src, "email_verified"));
-    let email_verified =
-        email.is_some() && (claimed == Some(true) || (claimed.is_none() && rules.trust_email));
+    let email_verified = email.is_some() && claimed == Some(true);
 
     let hd = s(token, "hd").map(str::to_ascii_lowercase);
     let email_authoritative = match (&email, &hd) {
@@ -94,7 +94,9 @@ pub fn build(token: &Value, userinfo: Option<&Value>, rules: &Rules<'_>) -> Prov
     }
     if let Some(e) = &email {
         raw.insert("email".into(), Value::String(e.as_str().to_string()));
-        raw.insert("email_verified".into(), Value::Bool(email_verified));
+        if let Some(verified) = claimed {
+            raw.insert("email_verified".into(), Value::Bool(verified));
+        }
     }
     for k in ["name", "preferred_username"] {
         if let Some(x) = pick(k) {
@@ -186,17 +188,37 @@ mod tests {
     }
 
     #[test]
-    fn trust_email_fills_a_missing_flag_but_never_authority() {
-        let d = doms();
-        let mut t = tok();
-        t.as_object_mut().unwrap().remove("email_verified");
-        let id = build(&t, None, &rules(&d, false));
-        assert!(!id.email_verified);
-        let id = build(&t, None, &rules(&d, true));
-        assert!(id.email_verified && !id.email_authoritative);
-        // An explicit false is not overridden.
-        t["email_verified"] = json!(false);
-        assert!(!build(&t, None, &rules(&d, true)).email_verified);
+    fn email_verification_requires_a_flag_from_the_address_source() {
+        for trust in [true, false] {
+            for in_token in [false, true] {
+                for flag in [
+                    None,
+                    Some(json!(false)),
+                    Some(json!(true)),
+                    Some(json!("yes")),
+                ] {
+                    let mut address = tok();
+                    address.as_object_mut().unwrap().remove("email_verified");
+                    if let Some(value) = &flag {
+                        address["email_verified"] = value.clone();
+                    }
+                    let other = json!({"sub":"s1","email_verified":true});
+                    let (token, ui) = if in_token {
+                        (&address, &other)
+                    } else {
+                        (&other, &address)
+                    };
+                    let id = build(token, Some(ui), &rules(&[], trust));
+                    let claimed = flag.as_ref().and_then(Value::as_bool);
+                    assert!(id.email.is_some());
+                    assert_eq!(id.email_verified, claimed == Some(true));
+                    assert_eq!(
+                        id.raw_claims.get("email_verified").and_then(Value::as_bool),
+                        claimed
+                    );
+                }
+            }
+        }
     }
 
     #[test]

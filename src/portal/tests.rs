@@ -1227,13 +1227,37 @@ async fn link_notice_names_the_provider_but_no_email() {
         .get("/callback/mock?code=a&state=S1", Some(&portal_cookie(BIND)))
         .await;
     assert_eq!(r.status, 200);
-    assert!(r.body.contains("Sign in with Trusted One to connect it."));
+    assert!(
+        r.body
+            .contains("Sign in to your existing account with Trusted One.")
+    );
+    assert!(r.body.contains("Account linking is unavailable."));
     assert!(r.set_cookies().is_empty());
     *e.fake.callback.lock().unwrap() = CallbackOutcome::LinkNotice { via_provider: None };
     let r = e
         .get("/callback/mock?code=a&state=S1", Some(&portal_cookie(BIND)))
         .await;
     assert!(r.body.contains("method you used before"));
+    assert!(r.body.contains("Account linking is unavailable."));
+    for provider in [None, Some("Trusted One".into())] {
+        *e.fake.callback.lock().unwrap() = CallbackOutcome::LinkNotice {
+            via_provider: provider.clone(),
+        };
+        let r = e
+            .send(
+                e.http
+                    .get(e.url("/callback/mock?code=a&state=S1"))
+                    .header("cookie", portal_cookie(BIND))
+                    .header("accept-language", "ko"),
+            )
+            .await;
+        assert_eq!(r.status, 200);
+        assert!(r.body.contains("현재 계정을 연결할 수 없습니다."));
+        assert!(
+            r.body
+                .contains(provider.as_deref().unwrap_or("이전에 사용한 방법"))
+        );
+    }
 }
 
 #[tokio::test]

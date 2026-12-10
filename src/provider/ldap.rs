@@ -300,22 +300,28 @@ impl LdapProvider {
         if result.rc != 0 || !result.refs.is_empty() {
             return Err(CredentialError::Unavailable);
         }
-        let (dn, subject) = selected.ok_or(CredentialError::Invalid)?;
         drop(search);
         drop(lookup);
         // Never pool a user-bound connection with another user or with service lookups.
         let mut user = self.connect().await?;
+        // An empty search repeats the read-only service bind on a fresh TLS connection.
+        // Never submit the supplied password against the service account.
+        let (dn, password) = match &selected {
+            Some((dn, _)) => (dn.as_str(), input.password()),
+            None => (self.config.bind_dn.as_str(), &self.bind_password),
+        };
         let result = user
             .ldap
-            .simple_bind(&dn, input.password().expose())
+            .simple_bind(dn, password.expose())
             .await
             .map_err(|_| CredentialError::Unavailable)?;
-        if result.rc == 49 {
+        if selected.is_some() && result.rc == 49 {
             return Err(CredentialError::Invalid);
         }
         if result.rc != 0 || !result.refs.is_empty() {
             return Err(CredentialError::Unavailable);
         }
+        let (_, subject) = selected.ok_or(CredentialError::Invalid)?;
         Ok(ProviderIdentity {
             subject,
             email: None,
@@ -399,13 +405,9 @@ mod tests {
             .insert("OBJECTGUID".into(), vec!["different".into()]);
         assert!(immutable_subject(&entry, "objectguid", SubjectEncoding::BinaryHex).is_err());
     }
-    #[tokio::test]
-    #[ignore = "requires the owned OpenLDAP fixture; run tools/owned_ldap_smoke.py"]
-    async fn owned_ldaps_authenticates_immutable_identity_and_rejects_bad_credentials_and_ca() {
-        let endpoint = std::env::var("OWNED_LDAP_ENDPOINT").unwrap();
-        let password = Secret::new(std::env::var("OWNED_LDAP_USER_PASSWORD").unwrap());
-        let config = Config {
-            endpoint,
+    fn owned_config() -> Config {
+        Config {
+            endpoint: std::env::var("OWNED_LDAP_ENDPOINT").unwrap(),
             starttls: std::env::var("OWNED_LDAP_STARTTLS").is_ok_and(|value| value == "1"),
             ca: std::env::var("OWNED_LDAP_CA").unwrap().into(),
             base_dn: "dc=example,dc=test".into(),
@@ -415,7 +417,62 @@ mod tests {
             subject_attribute: "entryUUID".into(),
             subject_encoding: SubjectEncoding::Text,
             timeout_ms: 2000,
-        };
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the owned OpenLDAP fixture; run tools/owned_ldap_smoke.py"]
+    async fn owned_ldap_failure_bind_counts() {
+        let provider = LdapProvider::compile(
+            ProviderId::new("owned-directory"),
+            owned_config(),
+            &|name| std::env::var(name).ok(),
+        )
+        .unwrap();
+        // This connection stays bound while both attempts run in the isolated fixture.
+        let mut monitor = provider.connect().await.unwrap();
+        monitor
+            .ldap
+            .simple_bind(&provider.config.bind_dn, provider.bind_password.expose())
+            .await
+            .unwrap()
+            .success()
+            .unwrap();
+        async fn bind_count(ldap: &mut Ldap) -> u64 {
+            let (rows, _) = ldap
+                .search(
+                    "cn=Bind,cn=Operations,cn=Monitor",
+                    Scope::Base,
+                    "(objectClass=*)",
+                    ["monitorOpInitiated"],
+                )
+                .await
+                .unwrap()
+                .success()
+                .unwrap();
+            let [row]: [_; 1] = rows.try_into().unwrap();
+            SearchEntry::construct(row).attrs["monitorOpInitiated"][0]
+                .parse()
+                .unwrap()
+        }
+        let wrong = crate::crypto::random_token(&crate::crypto::OsRng, 32);
+        let mut before = bind_count(&mut monitor.ldap).await;
+        for username in ["alice", "missing"] {
+            let result = provider
+                .verify_password(PasswordInput::new(username, &wrong).unwrap())
+                .await;
+            assert!(matches!(result, Err(CredentialError::Invalid)));
+            let after = bind_count(&mut monitor.ldap).await;
+            assert_eq!(after - before, 2, "service and second bind for {username}");
+            before = after;
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the owned OpenLDAP fixture; run tools/owned_ldap_smoke.py"]
+    async fn owned_ldaps_authenticates_immutable_identity_and_rejects_bad_credentials_and_ca() {
+        let password = Secret::new(std::env::var("OWNED_LDAP_USER_PASSWORD").unwrap());
+        let config = owned_config();
         let env = |name: &str| std::env::var(name).ok();
         let provider =
             LdapProvider::compile(ProviderId::new("owned-directory"), config.clone(), &env)

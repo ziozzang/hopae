@@ -1,6 +1,6 @@
 # Operations
 
-<!-- doc-rev: 5 -->
+<!-- doc-rev: 6 -->
 
 [Documentation](README.md) · [한국어](ko/OPERATIONS.md)
 
@@ -243,7 +243,7 @@ serving requests:
 
 - `ready` is `true` only after start-up finished and the primary store answered a query just now. `store` is `ok` or `unavailable`. The HTTP status stays `200` even when `ready` is `false`: it means "the process is alive and serving", so a supervisor or load balancer that must stop sending traffic to a Hopae with a broken store has to read the body, not the status.
 - `providers` maps each provider id to `ok`, `degraded` (discovery or key fetch has failed; retried with backoff) or `disabled` (turned off, deleted or missing its secret).
-- `insecure_mode` is `true` when `cookie.secure` is `false`; `unauthenticated_caller` is `true` when `gateway.allow_unauthenticated_caller` is `true`. Either being `true` in production is a misconfiguration.
+- `insecure_mode` is `true` when `cookie.secure` is `false`. A running server reports `unauthenticated_caller: false` because enabling unauthenticated callers prevents startup.
 - The body holds no secret and no user data. The endpoint is on the portal listener, so it is as public as the portal route; the gateway listener has no health endpoint.
 
 Use `hopae --check` for configuration questions and `/healthz` for run-time

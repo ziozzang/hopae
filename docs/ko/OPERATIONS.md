@@ -1,6 +1,6 @@
 # 운영
 
-<!-- translation-status: source=../OPERATIONS.md source-rev=5 status=current -->
+<!-- translation-status: source=../OPERATIONS.md source-rev=6 status=current -->
 
 [문서 목차](README.md) · [English](../OPERATIONS.md)
 
@@ -223,7 +223,7 @@ Hopae는 **stderr**에 기록하며 stdout에는 위의 시작 줄만 나갑니�
 
 - `ready`는 시작이 끝났고 기본 저장소가 방금 질의에 답한 경우에만 `true`입니다. `store`는 `ok` 또는 `unavailable`입니다. `ready`가 `false`여도 HTTP 상태는 `200`입니다. "프로세스가 살아 있고 서비스 중"이라는 뜻이므로, 저장소가 망가진 Hopae로 트래픽을 보내지 말아야 하는 감독자나 로드 밸런서는 상태 코드가 아니라 본문을 읽어야 합니다.
 - `providers`는 각 제공자 id를 `ok`, `degraded`(디스커버리나 키 가져오기가 실패했고 백오프로 재시도 중), `disabled`(꺼짐, 삭제됨, 비밀 값 없음)로 매핑합니다.
-- `insecure_mode`는 `cookie.secure`가 `false`일 때, `unauthenticated_caller`는 `gateway.allow_unauthenticated_caller`가 `true`일 때 `true`입니다. 운영에서 둘 중 하나라도 `true`이면 잘못된 설정입니다.
+- `cookie.secure`가 `false`이면 `insecure_mode`가 `true`입니다. 인증 없는 호출자를 허용하면 기동 단계에서 거부하므로 실행 중인 서버는 `unauthenticated_caller: false`를 표시합니다.
 - 본문에는 비밀 값도 사용자 데이터도 없습니다. 엔드포인트는 포털 리스너에 있으므로 포털 라우트만큼 공개적입니다. 게이트웨이 리스너에는 상태 확인 엔드포인트가 없습니다.
 
 설정 문제는 `hopae --check`로, 런타임 상태는 `/healthz`로 확인하세요. 둘 다 게이트웨이

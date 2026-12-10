@@ -1,6 +1,6 @@
 # 게이트웨이 계약
 
-<!-- translation-status: source=../GATEWAY_CONTRACT.md source-rev=14 status=current -->
+<!-- translation-status: source=../GATEWAY_CONTRACT.md source-rev=15 status=current -->
 
 [문서 목차](README.md) · [English](../GATEWAY_CONTRACT.md)
 
@@ -25,7 +25,7 @@ Hangang 게이트웨이가 최우선(first-class) 통합 대상이며, 페이지
 | Hopae | `listen.portal` | 포털 리스너 주소. 기본값 `127.0.0.1:8700`. 게이트웨이가 포털 호스트를 이 주소로 프록시합니다 |
 | Hopae | `portal.public_url` | `https://auth.example.test`. 계약이 내보내는 모든 `Location`에 사용합니다 |
 | Hopae | `gateway.kind` | `hangang`(M1), `forward_auth`(이후) |
-| Hopae | `gateway.caller_key_env` | `gateway.kind = hangang`이면 필수: 게이트웨이가 `x-hopae-gateway-key`로 보내는 공유 호출자 키를 담은 환경 변수(게이트웨이 변경 HC-3, M1과 함께 구현). `gateway.allow_unauthenticated_caller = true`는 개발 전용으로 이 검사를 끄며 사전 점검이 경고합니다. |
+| Hopae | `gateway.caller_key_env` | `gateway.kind = hangang`이면 필수: 게이트웨이가 `x-hopae-gateway-key`로 보내는 공유 호출자 키를 담은 환경 변수(게이트웨이 변경 HC-3, M1과 함께 구현). `gateway.allow_unauthenticated_caller = true`이면 기동을 거부하며 사전 점검이 경고합니다. |
 | Hopae | `gateway.caller_key_next_env` | 교체 중에 함께 받아들이는 선택적 두 번째 키. 순서: 모든 Hopae에 설정하고 재시작 → 게이트웨이 헤더를 전환 → `caller_key_env`로 승격하고 해제. 7일이 지나면 사전 점검이 경고합니다 |
 | Hopae | `gateway.verify_budget_ms` | verify 한 번에 Hopae가 스스로에게 허용하는 총 시간. 기본값 `400`. 게이트웨이의 `auth.timeout_ms`보다 작아야 합니다 |
 | Hopae | `apps[]` | 애플리케이션 호스트(정확한 소문자 이름만, 패턴 없음), `ports`(기본값 `[443]`), 정책. 이들의 합집합이 돌아갈 출처 허용 목록이며, 각 항목은 운영자가 보증하는 자격 증명 목적지입니다. 나열되지 않은 호스트는 거부합니다(`unknown_app`) |
@@ -78,9 +78,7 @@ HC-12입니다. `strip_request_cookies`는 라우트 수준 필드이며, 브라
 **안 되는** 유일한 라우트는 관리 콘솔 호스트의 라우트(M4-min)입니다. 그 업스트림은
 핸들을 스스로 검증하고 주입된 신원 헤더를 절대 읽지 않는 Hopae 자신의 관리
 리스너이며, 조각은 [관리 페이지](ADMIN.md#전제-조건과-설정)에 있습니다. 수정하지 않은 게이트웨이는 두 키를 모두
-거부합니다(`deny_unknown_fields`). 그런 게이트웨이는 Hopae 쪽에서
-`gateway.allow_unauthenticated_caller = true`를 설정한 개발 환경에서만, 세션
-핸들이 업스트림에 도달하는 것을 감수하고 쓸 수 있습니다(위협 TM-40).
+거부합니다(`deny_unknown_fields`). 그런 게이트웨이는 호패 서버에 필요한 호출자 키를 보낼 수 없습니다.
 
 경로 범위 보호는 한 호스트에 세 라우트를 사용합니다. 호스트용 공개 라우트
 하나, 접두사용으로 우선순위가 더 높은 보호 라우트 하나, 그리고 예약된
@@ -172,7 +170,7 @@ M2)는 이 필드가 없는 애플리케이션 호스트 라우트를 `strip_req
 
 | 헤더 | 출처 | 필수 | 용도 |
 | --- | --- | --- | --- |
-| `x-hopae-gateway-key` | 게이트웨이(HC-3) | 예 | **다른 어떤 헤더보다 먼저** 현재 키와, 설정되어 있으면 다음 키와도 상수 시간으로 비교합니다. 불일치나 부재 → `403`(`caller_unauthorized`), 상태는 전혀 건드리지 않으며 횟수를 셉니다. `gateway.allow_unauthenticated_caller = true`(개발 전용)만 이 검사를 면제합니다. |
+| `x-hopae-gateway-key` | 게이트웨이(HC-3) | 예 | **다른 어떤 헤더보다 먼저** 현재 키와, 설정되어 있으면 다음 키와도 상수 시간으로 비교합니다. 불일치나 부재 → `403`(`caller_unauthorized`), 상태는 전혀 건드리지 않으며 횟수를 셉니다. |
 | `x-hopae-contract` | 게이트웨이(HC-3) 또는 없음 | 아니요 | 게이트웨이가 말하는 계약 메이저 버전. `1` 또는 없음은 v1을 뜻합니다. 더 높은 메이저는 `400`(`contract_unsupported`)으로 답합니다. |
 | `x-original-url` | 게이트웨이 | 예 | 클라이언트 요청의 절대 URL(`proto://host[:port]/path?query`). 돌아갈 대상, 핸드오프 매개변수에 사용합니다. 2048바이트 이하, 스킴 `https`(`cookie.secure=false`일 때만 `http` 허용), userinfo 없음, fragment 없음. 호스트 중립 라우트에서는 이 URL의 호스트 부분을 클라이언트가 고르므로 돌아갈 출처 허용 목록에 대해 검사합니다. |
 | `x-hangang-canonical-path` | 게이트웨이(HC-6) | 아니요 | 게이트웨이가 라우트 선택에 사용한 디코딩·정규화된 경로. 없으면 Hopae가 게이트웨이의 규칙으로 정규 경로를 직접 계산합니다([ADR-0013](../adr/0013-gateway-adapter-boundary.md)). 둘 다 있는데 서로 다르면 요청을 거부합니다(`canonical_path_mismatch`). 모든 경로 규칙은 원시 경로가 아니라 정규 경로에 대해 매칭합니다. |
@@ -519,7 +517,7 @@ Hopae는 세션 종료와 핸들 취소(둘 다 세션의 `cred_gen`을 올림),
 
 | Hopae | 계약 | Hangang 0.2.6(수정 없음) | HC-3과 HC-12가 적용된 Hangang |
 | --- | --- | --- | --- |
-| 0.1.x | 1.1 | 개발 전용(`gateway.allow_unauthenticated_caller = true`). 속도 제한은 `403`으로 나타남. Hopae 쿠키가 업스트림에 도달함 | 운영: 호출자 키 검증, Hopae 쿠키를 업스트림에서 제거. 모든 M1 시나리오 |
+| 0.1.x | 1.1 | 호환되지 않음. 필수 호출자 키를 보낼 수 없음 | 운영: 호출자 키 검증, Hopae 쿠키를 업스트림에서 제거. 모든 M1 시나리오 |
 
 ## 수정하지 않은 Hangang 0.2.6에서 동작하는 것
 

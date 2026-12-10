@@ -1,6 +1,6 @@
 # 설정 참조
 
-<!-- translation-status: source=../CONFIG.md source-rev=35 status=current -->
+<!-- translation-status: source=../CONFIG.md source-rev=36 status=current -->
 
 [문서 목차](README.md) · [English](../CONFIG.md)
 
@@ -95,9 +95,9 @@ ADR에서 결정되었지만 지금은 알 수 없는 키로 거부되는 키를
 | 키 | 타입 | 기본값 | 제약과 의미 |
 | --- | --- | --- | --- |
 | `gateway.kind` | `hangang` | 필수 | 게이트웨이 어댑터([ADR-0013](../adr/0013-gateway-adapter-boundary.md)). 다른 종류는 나중 작업입니다. |
-| `gateway.caller_key_env` | 문자열, 환경 변수 이름 | 없음 | 게이트웨이가 `x-hopae-gateway-key`로 보내는 호출자 키를 담은 변수(게이트웨이 변경 HC-3). `gateway.allow_unauthenticated_caller`가 `true`가 아니면 필수이며, 변수는 시작 시 설정되어 있고 비어 있지 않아야 합니다(아니면 종료 코드 `2`). 이름 패턴 `[A-Za-z_][A-Za-z0-9_]*`. |
+| `gateway.caller_key_env` | 문자열, 환경 변수 이름 | 없음 | 게이트웨이가 `x-hopae-gateway-key`로 보내는 호출자 키를 담은 변수(게이트웨이 변경 HC-3). 서버 기동에 필수이며, 변수는 시작 시 설정되어 있고 비어 있지 않아야 합니다(아니면 종료 코드 `2`). 이름 패턴 `[A-Za-z_][A-Za-z0-9_]*`. |
 | `gateway.caller_key_next_env` | 문자열, 환경 변수 이름 | 없음 | 교체 중 두 번째로 허용하는 호출자 키([ADR-0005](../adr/0005-gateway-contract-and-versioning.md)). `caller_key_env`가 있어야 하고 그것과 달라야 하며, 변수는 시작 시 비어 있지 않아야 합니다. 7일 넘게 설정되어 있으면 `--check`가 경고합니다. |
-| `gateway.allow_unauthenticated_caller` | 불리언 | `false` | 개발 전용: 호출자 키 인증을 건너뜁니다. `--check`와 시작 시 경고를 내며(상태 확인 본문에는 `unauthenticated_caller`), `--strict`는 이를 거부합니다. |
+| `gateway.allow_unauthenticated_caller` | 불리언 | `false` | `true`이면 루프백에서도 기동을 거부합니다(종료 코드 `2`). `--check`는 경고하고 `--check --strict`는 거부합니다. 개발 환경에는 별도 공유 호출자 키를 설정하세요. |
 | `gateway.verify_budget_ms` | 정수 | `400` | verify 호출 하나가 쓸 수 있는 총 시간, 1~10000. 게이트웨이 라우트의 `auth.timeout_ms`보다 작게 유지하세요. `--check`는 `auth.timeout_ms`를 예산에 100을 더하고 5000으로 제한한 값으로 출력합니다. |
 | `gateway.admin_url` | 문자열, URL | 없음 | 게이트웨이 관리 API의 기본 URL(`http` 또는 `https`, 호스트 필요, 자격 증명 없음). `gateway.readonly_token_env`와 함께 `hopae --check`만 사용합니다. |
 | `gateway.readonly_token_env` | 문자열, 환경 변수 이름 | 없음 | 읽기 전용 게이트웨이 자격 증명을 담은 변수. 라우트가 없는 애플리케이션 호스트를 경고하기 위해 `hopae --check`만 사용합니다. 전체 drift 보고서는 M2입니다. |
@@ -147,7 +147,7 @@ ADR에서 결정되었지만 지금은 알 수 없는 키로 거부되는 키를
 | `providers[].allowed_email_domains` | 도메인 배열 | `[]` | 평범한 도메인 이름. 비어 있지 않으면 그 이메일 도메인으로만 로그인을 제한합니다. 신원 계층이 강제하며 검증된 이메일 주소만 고려합니다. |
 | `providers[].authoritative_domains` | 도메인 배열 | `[]` | 이 제공자가 이메일에 대해 권위를 갖는 도메인([ADR-0011](../adr/0011-account-linking-policy.md)). |
 | `providers[].auto_link` | 불리언 | `false` | 정책이 허용하면 확인 없이 로그인을 기존 사용자에 연결합니다. |
-| `providers[].trust_email` | 불리언 | `false` | 제공자의 이메일 클레임을 검증된 것으로 취급합니다. |
+| `providers[].trust_email` | 불리언 | `false` | 기존 OIDC 설정과의 호환을 위해 읽습니다. 주소를 제공한 응답에서 검증 플래그가 명시적으로 참이어야 합니다. 플래그가 없으면 도메인 허용 목록을 쓰는 로그인은 거부되며, 새 계정의 검증된 기본 이메일로도 쓸 수 없습니다. |
 
 제공자 설정 `preset`, `userinfo`, `id_token_typ`, `reauth`, `reauth_prompt`는 OIDC
 제공자가 설정 파일이 아니라 제공자 행에 저장된 `config`에서 읽습니다. 파일 가져오기는

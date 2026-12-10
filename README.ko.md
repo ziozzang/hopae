@@ -1,6 +1,6 @@
 # Hopae
 
-<!-- translation-status: source=README.md source-rev=8 status=current -->
+<!-- translation-status: source=README.md source-rev=9 status=current -->
 
 [문서 목차](docs/ko/README.md) · [로드맵](docs/ko/ROADMAP.md) · [릴리스 노트](CHANGELOG.md) · [English](README.md)
 
@@ -14,7 +14,7 @@ Hopae(호패)라는 이름은 조선시대에 국가가 발급한 신분패에�
 패키징하며, 그런 확인 요청을 전달할 수 있는 어떤 게이트웨이 뒤에서도 사용할 수
 있도록 유지합니다.
 
-> **상태: v0.0.5 릴리스 공개·네이티브 제로트러스트 게이트웨이 통합.**
+> **상태: v0.0.10 패키지.**
 > OIDC·LDAP 로그인, 서비스 API 인증, mTLS HOP1, 위임 관리, TOTP·외부 MFA
 > 브라우저 단계 상승을 구현했습니다. 내부 v6 dogfooding을 진행하며 남은 범위는
 > 아래 항목과 로드맵에 기록합니다.
@@ -39,15 +39,14 @@ Hopae(호패)라는 이름은 조선시대에 국가가 발급한 신분패에�
 인증**이며, 그 위에 최소한의 관리 콘솔이 있습니다.
 
 - **로그인** — Google에 대한 OpenID Connect(PKCE를 쓰는 인가 코드 흐름, ID 토큰 검증, 디스커버리와 키 캐시). 제공자는 JSON 설정 파일에 정의합니다. 비밀 값 변수가 없는 제공자는 치명적 오류가 아니라 비활성화됩니다.
-- **세션** — SQLite에 저장하는 서버 측 세션, 브라우저에 묶인 호스트별 핸들 쿠키, 애플리케이션별로 설정 가능한 유휴·절대 타이머와 클라이언트 IP/User-Agent 바인딩, 로그아웃, 검증된 이메일에 의한 명시적 계정 연결.
+- **세션** — SQLite에 저장하는 서버 측 세션, 브라우저에 묶인 호스트별 핸들 쿠키, 애플리케이션별로 설정 가능한 유휴·절대 타이머와 클라이언트 IP/User-Agent 바인딩, 로그아웃, 검증된 이메일이 기존 계정과 겹칠 때 로그인 방법 안내.
 - **게이트웨이 연동** — [게이트웨이 계약](docs/ko/GATEWAY_CONTRACT.md)의 verify 엔드포인트(`/_hopae/verify`). 로테이션이 가능한 호출자 키 인증, 실패 시 차단(fail closed) 응답, 게이트웨이가 주입할 신원 헤더, 브라우저에 묶인 핸드오프를 통한 등록된 호스트 간 교차 도메인 SSO.
 - **운영** — `hopae --check` 사전 점검(등록할 라우트 조각과 redirect URI를 출력), 단일 인스턴스 잠금, 스키마 마이그레이션 전 백업, 우아한 종료, 트랜잭션 방식 감사 이벤트를 갖춘 구조화 이벤트 로그, `/healthz`. [운영](docs/ko/OPERATIONS.md)을 참고하세요.
 - **관리 콘솔(M4-min)** — 자체 보호 게이트웨이 라우트를 통해 접근하는 선택적 세 번째 리스너. 사용자 목록·검색, 사용자 비활성화·활성화, 세션 하나 또는 전부 종료, 로그인 기록과 감사 기록 조회, 애플리케이션·제공자·저장소·빌드 상태 확인을 위한 페이지와 JSON API를 제공합니다. 관리자는 `hopae admin grant` 또는 `admin.users[]`로 부여합니다. 콘솔 신선도는 제공자가 지원하면 제공자가 검증하는 재인증이고, 그렇지 않으면(Google) Hopae 로그인 경과 시간입니다. [관리](docs/ko/ADMIN.md)를 참고하세요.
 - **패키징** — 정적 바이너리와 [`deploy/`](deploy/)의 강화된 Docker Compose 템플릿.
 
-운영 환경에서는 호출자 키를 보내는 게이트웨이(Hangang 변경 HC-3)가 필요합니다.
-수정되지 않은 게이트웨이는 호출자 인증을 끈 개발 용도로만 쓸 수 있습니다. 계약의
-호환성 표를 참고하세요.
+게이트웨이는 공유 호출자 키를 보내야 합니다(Hangang 변경 HC-3).
+로컬 개발에는 별도 키를 사용하세요. 계약의 호환성 표를 참고하세요.
 
 - **2차 인증** — 암호화된 TOTP 등록·승인된 HTTPS 외부 MFA, 브라우저 선택·응답 폼, 영속 단일 사용 proof 소비·자격 교체·높은 등급 handoff. 서비스 자격은 AAL 0을 유지합니다. [2차 인증](docs/ko/SECOND_FACTOR_EXTENSIONS.md)에 검증 범위와 남은 수명주기를 기록합니다.
 - **LDAP** — OIDC와 함께 사용하는 직접 자격 로그인·LDAPS·필수 StartTLS·불변 디렉터리 신원·비밀번호 재인증. [LDAP](docs/ko/LDAP_AUTHENTICATION.md).

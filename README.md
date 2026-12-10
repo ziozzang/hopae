@@ -1,6 +1,6 @@
 # Hopae
 
-<!-- doc-rev: 8 -->
+<!-- doc-rev: 9 -->
 
 [Documentation](docs/README.md) · [Roadmap](docs/ROADMAP.md) · [Release notes](CHANGELOG.md) · [한국어](README.ko.md)
 
@@ -14,7 +14,7 @@ can inject verified identity into upstream requests. It is packaged around the
 authentication check, and it stays usable behind any gateway that can forward
 such a check.
 
-> **Status: v0.0.5 released; native zero-trust gateway integration.**
+> **Status: v0.0.10 is the current package version.**
 > OIDC/LDAP login, service API authentication, mTLS HOP1, delegated management,
 > TOTP and external MFA browser step-up are implemented. Internal v6 dogfooding
 > is active. Remaining scope is listed below and in the roadmap.
@@ -42,7 +42,7 @@ Hangang forward-authentication**, with a minimal management console on top of
 it.
 
 - **Sign-in** — OpenID Connect against Google (authorization code flow with PKCE, ID-token validation, discovery and key caching). Providers are defined in the JSON configuration file; a provider whose secret variable is missing is disabled, not fatal.
-- **Sessions** — server-side sessions stored in SQLite, per-host handle cookies bound to the browser, configurable idle and absolute timers and client IP/User-Agent binding per application, logout, and explicit account linking by verified email.
+- **Sessions** — server-side sessions stored in SQLite, per-host handle cookies bound to the browser, configurable idle and absolute timers and client IP/User-Agent binding per application, logout, and a sign-in notice when a verified email already belongs to another account.
 - **Gateway integration** — the verify endpoint (`/_hopae/verify`) of the [gateway contract](docs/GATEWAY_CONTRACT.md): caller-key authentication with rotation, fail-closed answers, identity headers for the gateway to inject, and cross-domain single sign-on between registered hosts through a browser-bound handoff.
 - **Operations** — `hopae --check` preflight (prints the route fragment and redirect URIs to register), single-instance lock, backup before a schema migration, graceful shutdown, structured event log with transactional audit events, `/healthz`. See [operations](docs/OPERATIONS.md).
 - **Management console (M4-min)** — an optional third listener, reached through its own protected gateway route, with pages and a JSON API to list and search users, disable and enable a user, end one or all sessions, browse the login history and the audit trail, and read the status of applications, providers, store and build. Administrators are granted with `hopae admin grant` or `admin.users[]`; console freshness is a provider-verified reauthentication where the provider supports it and Hopae login age otherwise (Google). See [administration](docs/ADMIN.md).
@@ -51,9 +51,8 @@ it.
 
 - **Packaging** — a static binary and a hardened Docker Compose template in [`deploy/`](deploy/).
 
-Production use needs a gateway that sends the caller key (Hangang change HC-3);
-an unmodified gateway works for development only with caller authentication
-turned off. See the compatibility matrix in the contract.
+The gateway must send the shared caller key (Hangang change HC-3).
+Use a dedicated key for local development. See the compatibility matrix in the contract.
 
 ## Not yet
 

@@ -542,6 +542,12 @@ async fn bind_environment(
     cfg: &Config,
     real_env: &(dyn Fn(&str) -> Option<String> + Sync),
 ) -> anyhow::Result<Bound> {
+    if cfg.gateway.allow_unauthenticated_caller {
+        return Err(crate::config::ConfigError::Invalid(vec![
+            crate::config::CALLER_AUTH_REQUIRED.into(),
+        ])
+        .into());
+    }
     let receiver_keys = crate::auth_gateway::receipt_config::receiver_keys(
         cfg.receipt_issuer.as_ref(),
         &cfg.receipt_permit_keys,

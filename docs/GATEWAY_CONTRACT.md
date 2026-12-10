@@ -1,6 +1,6 @@
 # Gateway contract
 
-<!-- doc-rev: 14 -->
+<!-- doc-rev: 15 -->
 
 [Documentation](README.md) · [한국어](ko/GATEWAY_CONTRACT.md)
 
@@ -26,7 +26,7 @@ changes are proposed. Decisions are recorded in
 | Hopae | `listen.portal` | Address of the portal listener, default `127.0.0.1:8700`; the gateway proxies the portal host to it |
 | Hopae | `portal.public_url` | `https://auth.example.test`; used for every `Location` the contract emits |
 | Hopae | `gateway.kind` | `hangang` (M1); `forward_auth` (later) |
-| Hopae | `gateway.caller_key_env` | Required for `gateway.kind = hangang`: the environment variable holding the shared caller key the gateway sends in `x-hopae-gateway-key` (gateway change HC-3, implemented together with M1). `gateway.allow_unauthenticated_caller = true` disables the check for development only and makes preflight warn. |
+| Hopae | `gateway.caller_key_env` | Required for `gateway.kind = hangang`: the environment variable holding the shared caller key the gateway sends in `x-hopae-gateway-key` (gateway change HC-3, implemented together with M1). `gateway.allow_unauthenticated_caller = true` prevents server startup and makes preflight warn. |
 | Hopae | `gateway.caller_key_next_env` | Optional second key accepted during rotation; sequence: set it on every Hopae and restart → switch the gateway header → promote it to `caller_key_env` and unset; preflight warns after 7 days |
 | Hopae | `gateway.verify_budget_ms` | Total time Hopae allows itself per verify, default `400`; must be below the gateway's `auth.timeout_ms` |
 | Hopae | `apps[]` | Application hosts (exact lower-case names only; no patterns), `ports` (default `[443]`) and policies; the union is the return-origin allowlist and each entry is a credential destination the operator vouches for; an unlisted host is denied (`unknown_app`) |
@@ -80,10 +80,8 @@ one route that must **not** strip is the administration console host's
 (M4-min): its upstream is Hopae's own admin listener, which validates the
 handle itself and never reads the injected identity headers; the fragment is
 on the [administration page](ADMIN.md#prerequisites-and-configuration). An
-unmodified gateway rejects both keys (`deny_unknown_fields`);
-such a gateway can be used only in development with
-`gateway.allow_unauthenticated_caller = true` on the Hopae side and with the
-session handle reaching the upstream (threat TM-40).
+unmodified gateway rejects both keys (`deny_unknown_fields`) and cannot
+supply the caller key required by the server.
 
 Path-scoped protection uses three routes on one host: a public route for the
 host, a higher-priority protected route for the prefix, and a protected route
@@ -176,7 +174,7 @@ Request headers consumed, in the order Hopae evaluates them:
 
 | Header | Source | Required | Use |
 | --- | --- | --- | --- |
-| `x-hopae-gateway-key` | Gateway (HC-3) | yes | Compared in constant time with the current key and, when configured, the next key **before any other header is read**; mismatch or absence → `403` (`caller_unauthorized`), no state touched, counted. Only `gateway.allow_unauthenticated_caller = true` (development) waives it. |
+| `x-hopae-gateway-key` | Gateway (HC-3) | yes | Compared in constant time with the current key and, when configured, the next key **before any other header is read**; mismatch or absence → `403` (`caller_unauthorized`), no state touched, counted. |
 | `x-hopae-contract` | Gateway (HC-3) or absent | no | Contract major version the gateway speaks; `1` or absent means v1. A higher major is answered `400` (`contract_unsupported`). |
 | `x-original-url` | Gateway | yes | Absolute URL of the client request (`proto://host[:port]/path?query`). Return target, handoff parameter. ≤ 2048 bytes, scheme `https` (or `http` only when `cookie.secure=false`), no userinfo, no fragment. Its authority is client-selected on host-neutral routes and is therefore checked against the return-origin allowlist. |
 | `x-hangang-canonical-path` | Gateway (HC-6) | no | The decoded, normalized path the gateway used for route selection. Without it Hopae computes the canonical path with the gateway's rules ([ADR-0013](adr/0013-gateway-adapter-boundary.md)); when both exist and differ the request is denied (`canonical_path_mismatch`). Every path rule matches the canonical path, never the raw one. |
@@ -547,7 +545,7 @@ Compatibility matrix (updated with each release):
 
 | Hopae | Contract | Hangang 0.2.6 (unmodified) | Hangang with HC-3 and HC-12 |
 | --- | --- | --- | --- |
-| 0.1.x | 1.1 | Development only (`gateway.allow_unauthenticated_caller = true`); rate limiting surfaces as `403`; Hopae cookies reach the upstream | Production: caller key verified, Hopae cookies stripped upstream; all M1 scenarios |
+| 0.1.x | 1.1 | Incompatible: cannot send the required caller key | Production: caller key verified, Hopae cookies stripped upstream; all M1 scenarios |
 
 ## What works on an unmodified Hangang 0.2.6
 

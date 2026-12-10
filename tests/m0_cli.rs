@@ -122,7 +122,7 @@ fn check_requires_caller_key_env_unless_unauthenticated_allowed() {
         .output()
         .unwrap();
     assert!(out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("development only"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("serve"));
 }
 
 #[test]
@@ -136,4 +136,24 @@ fn missing_config_is_an_error() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn current_version_in_readmes_and_changelog_matches_package() {
+    let version = env!("CARGO_PKG_VERSION");
+    for readme in [
+        include_str!("../README.md"),
+        include_str!("../README.ko.md"),
+    ] {
+        let status = readme
+            .lines()
+            .find(|line| line.starts_with("> **"))
+            .unwrap();
+        assert!(status.contains(&format!("v{version} ")), "{status}");
+    }
+    let latest = include_str!("../CHANGELOG.md")
+        .lines()
+        .find(|line| line.starts_with("## ") && line != &"## Unreleased")
+        .unwrap();
+    assert_eq!(latest.split_whitespace().nth(1), Some(version));
 }
